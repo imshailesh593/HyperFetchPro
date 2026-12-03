@@ -93,6 +93,33 @@ Click the pencil next to **CATEGORIES** in the sidebar to edit them: change the 
 
 See [BROWSER-INTEGRATION.md](BROWSER-INTEGRATION.md). In short: install the extension and native host once; then downloads of the configured file types in Chrome, Edge, Brave or Firefox are handed to the app with your login cookies. If the app is not running, the browser keeps the download, so nothing is lost.
 
+### The Download File Info window
+
+When the browser hands a download over, a small **Download File Info** window opens for that one download (like IDM's). It shows the link, the file name from the server, the size, whether it can be paused and resumed, and the category it will go into. Before the download starts you can:
+
+- change the **file name**;
+- pick a **category**, or leave *Automatic (by file type)*;
+- choose the **folder** (*Save to*, or *Browse…*). Leave it alone to use the category's folder.
+
+Then **Start download** starts it now, **Download later** puts it in the main queue, and **Cancel** drops it (the browser's copy is already gone, so nothing is downloaded). The window stays on top of other programs and works even when the main window is hidden in the tray; several downloads at once each get their own window.
+
+Tick *Don't show this window again* to make browser downloads start immediately into their category folder. Turn it back on in **Options > Browser and window** (*Ask where to save each download taken over from the browser*).
+
+## The Download complete window
+
+When a download finishes, a small *Download complete* window appears in the bottom-right corner (even if the main window is hidden in the tray). It shows the file name, size and folder, with three buttons: **Open** (runs the file), **Open folder** (opens Explorer with the file selected) and **Close**. Esc also closes it. It appears for every download that finishes while the app is running, including video downloads; there is no switch to turn it off yet.
+
+## Running in the notification area (tray)
+
+Closing the window (the X button or Alt+F4) does **not** quit: the window hides and HyperFetch Pro keeps running next to the clock, so downloads continue and the browser can still hand files over. The first time, a notice from the icon says so.
+
+- **Click the tray icon** to open the window again. Right-click it for **Open HyperFetch Pro** and **Exit**.
+- **Exit** from that menu is how you really quit. Windows shutting down, or the installer replacing the app, also close it properly.
+- Windows may put a new icon in the hidden-icons flyout (the arrow next to the clock). Drag it out to the taskbar to keep it visible.
+- Turn this off in **Options > Browser and window** (*Closing the window keeps the app running in the notification area*): then the close button quits.
+- Started by Windows at sign-in (the installer's *start when I sign in* option, which runs the app with `--minimized`), the app goes straight to the tray without opening a window.
+- Starting the app again while it runs (Start menu, shortcut) just brings the running window forward.
+
 ## Video and audio from websites
 
 Works for YouTube, Instagram and the other sites yt-dlp supports.

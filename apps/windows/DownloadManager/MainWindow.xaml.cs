@@ -23,6 +23,9 @@ public sealed partial class MainWindow : Window
     private bool _dialogOpen;
     private bool _suppressLimit;
     private DownloadItem? _inspected;
+    private readonly TrayIcon _tray;
+    private bool _exiting;        // true once the app is really quitting (tray menu, Windows shutdown, installer)
+    private bool _trayNoticeShown;
 
     public MainViewModel Vm { get; }
 
@@ -36,6 +39,25 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBarGrid);
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 820));
+
+        // Notification-area icon. The close button hides the window there (unless turned off in Options), so the app keeps
+        // running and the browser can still hand downloads over; the tray menu's Exit really quits.
+        _tray = new TrayIcon(WinRT.Interop.WindowNative.GetWindowHandle(this), icon, "HyperFetch Pro");
+        _tray.OpenRequested += BringToFront;
+        _tray.ExitRequested += ExitApp;
+        _tray.SessionEnding += () => _exiting = true;
+        _tray.SessionEnded += () =>
+        {
+            _core.Dispose();
+            _tray.Dispose();
+            Environment.Exit(0);
+        };
+        AppWindow.Closing += (_, a) =>
+        {
+            if (_exiting || !Vm.CloseToTray) return;
+            a.Cancel = true;
+            HideToTray();
+        };
 
         var search = new KeyboardAccelerator { Key = Windows.System.VirtualKey.K, Modifiers = Windows.System.VirtualKeyModifiers.Control };
         search.Invoked += (_, e) => { SearchBox.Focus(FocusState.Keyboard); e.Handled = true; };
@@ -52,17 +74,23 @@ public sealed partial class MainWindow : Window
         _limitTimer.Tick += async (_, _) => await Run(() => Vm.SetSpeedLimitAsync(LimitSlider.Value));
 
         Vm.PropertyChanged += OnVmChanged;
+        Vm.DownloadCompleted += d => new CompleteWindow(d);
         _core.EventReceived += (name, data) => _ui.TryEnqueue(() =>
         {
             Vm.OnEvent(name, data);
             if (name == "media.updated") Toast($"yt-dlp was updated to {data.GetProperty("to").GetString()}");
             if (name == "capture.added") Toast("Download taken over from your browser");
             if (name == "capture.media") OnBrowserVideo(data);
+            if (name == "capture.request") new CaptureWindow(Vm, data.Deserialize<CaptureRequestDto>(CoreClient.Json)!);
             // A queue set to "exit when finished" closes the app once it has nothing left to do.
-            if (name == "queue.finished" && data.GetProperty("afterAction").GetString() == "exit") Close();
+            if (name == "queue.finished" && data.GetProperty("afterAction").GetString() == "exit") ExitApp();
         });
         _core.Exited += reason => _ui.TryEnqueue(() => { Vm.MarkDisconnected(reason); UpdateEngineDot(); });
-        Closed += (_, _) => _core.Dispose();
+        Closed += (_, _) =>
+        {
+            _tray.Dispose();
+            _core.Dispose();
+        };
 
         var disk = _ui.CreateTimer();
         disk.Interval = TimeSpan.FromSeconds(10);
@@ -156,9 +184,29 @@ public sealed partial class MainWindow : Window
         _ = OpenAddDialogAsync(url, cookie);
     }
 
+    private void HideToTray()
+    {
+        AppWindow.Hide();
+        if (_trayNoticeShown) return;
+        _trayNoticeShown = true;
+        _tray.Balloon("HyperFetch Pro is still running", "Downloads continue in the background. Click the tray icon to open the window, or right-click it and choose Exit to quit.");
+    }
+
+    private void ExitApp()
+    {
+        _exiting = true;
+        // Do the clean-up here instead of relying on the window's Closed event: a window that was started hidden
+        // (--minimized) and never shown may not raise it, which would leave the process and its tray icon behind.
+        _tray.Dispose();
+        _core.Dispose();
+        try { Close(); } catch { /* already closing */ }
+        Application.Current.Exit();
+    }
+
     private void BringToFront()
     {
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        AppWindow.Show(); // the window may be hidden in the tray
         if (NativeMethods.IsIconic(hwnd)) NativeMethods.ShowWindow(hwnd, 9); // SW_RESTORE
         Activate();
         NativeMethods.SetForegroundWindow(hwnd);
@@ -213,7 +261,7 @@ public sealed partial class MainWindow : Window
         if (_dialogOpen || await ShowDialogAsync(dialog) != ContentDialogResult.Primary) return;
         await Run(async () =>
         {
-            await Vm.SaveSettingsAsync(dialog.Folder, dialog.Connections, dialog.SpeedMb, dialog.QuotaMb, dialog.QuotaHours, dialog.AutoUpdate);
+            await Vm.SaveSettingsAsync(dialog.Folder, dialog.Connections, dialog.SpeedMb, dialog.QuotaMb, dialog.QuotaHours, dialog.AutoUpdate, dialog.AskOnCapture, dialog.CloseToTray);
             _suppressLimit = true; // keep the sidebar slider in step without re-saving
             LimitSlider.Value = Math.Clamp(Vm.SpeedLimitMb, LimitSlider.Minimum, LimitSlider.Maximum);
             _suppressLimit = false;

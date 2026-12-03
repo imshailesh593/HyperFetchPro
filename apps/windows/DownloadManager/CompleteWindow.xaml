@@ -1,0 +1,31 @@
+<Window x:Class="DownloadManager.CompleteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid x:Name="Root" Background="#FF0D0F17" RequestedTheme="Dark" Padding="22,18,22,18" RowSpacing="12">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <FontIcon Glyph="&#xE73E;" FontSize="18" Foreground="{StaticResource CyanBrush}" />
+      <TextBlock Text="Download complete" FontSize="17" FontWeight="SemiBold" />
+    </StackPanel>
+
+    <TextBlock x:Name="NameText" Grid.Row="1" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+
+    <TextBlock x:Name="PathText" Grid.Row="2" FontSize="12" Foreground="{StaticResource DimTextBrush}" TextWrapping="Wrap" />
+
+    <TextBlock x:Name="ErrorText" Grid.Row="3" FontSize="12" Foreground="#FFFF8A8A" TextWrapping="Wrap" />
+
+    <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Button x:Name="OpenButton" Content="Open" Background="{StaticResource PrimaryGradient}" Foreground="White" Click="Open_Click"
+              AutomationProperties.Name="Open file" />
+      <Button x:Name="FolderButton" Content="Open folder" Click="Folder_Click" AutomationProperties.Name="Open folder" />
+      <Button x:Name="CloseButton" Content="Close" Click="Close_Click" AutomationProperties.Name="Close" />
+    </StackPanel>
+  </Grid>
+</Window>

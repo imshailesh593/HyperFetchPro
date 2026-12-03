@@ -85,18 +85,19 @@ export function startIpcServer(
       }
       if (req.method === 'capture' && req.params) {
         const p = req.params;
-        const headers: Record<string, string> = {};
-        if (p.referrer) headers.Referer = p.referrer;
-        if (p.userAgent) headers['User-Agent'] = p.userAgent;
-        if (p.cookie) headers.Cookie = p.cookie;
-        const row = (await api.handle('download.add', {
+        // Either the UI is asked where to save it (the browser's copy can then be dropped: the app has it), or it starts now.
+        const r = (await api.handle('capture', {
           url: p.url,
           filename: p.filename,
-          headers: Object.keys(headers).length ? headers : undefined,
-          startNow: true,
-        })) as { id: number };
-        onCapture?.(row.id);
-        return { ok: true, result: { id: row.id } };
+          referrer: p.referrer,
+          userAgent: p.userAgent,
+          cookie: p.cookie,
+        })) as { id?: number; asked?: boolean };
+        if (r.id !== undefined) {
+          onCapture?.(r.id);
+          return { ok: true, result: { id: r.id } };
+        }
+        return { ok: true, result: { asked: true } };
       }
       return { ok: false, error: 'unknown method' };
     } catch (e) {

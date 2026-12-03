@@ -71,6 +71,10 @@ public sealed class MainViewModel : Observable
     public double QuotaMb { get => _quotaMb; private set => Set(ref _quotaMb, value); }
     public double QuotaHours { get => _quotaHours; private set => Set(ref _quotaHours, value); }
     public bool AutoUpdateYtDlp { get => _autoUpdateYtDlp; private set => Set(ref _autoUpdateYtDlp, value); }
+    private bool _askOnCapture = true;
+    private bool _closeToTray = true;
+    public bool AskOnCapture { get => _askOnCapture; private set => Set(ref _askOnCapture, value); }
+    public bool CloseToTray { get => _closeToTray; private set => Set(ref _closeToTray, value); }
     public QuotaDto Quota { get => _quota; private set { _quota = value; Raise(nameof(Quota), nameof(QuotaText)); } }
 
     /// <summary>Status-bar text: empty when no limit is set.</summary>
@@ -109,6 +113,8 @@ public sealed class MainViewModel : Observable
         QuotaMb = snap.Settings.QuotaMb;
         QuotaHours = snap.Settings.QuotaHours;
         AutoUpdateYtDlp = snap.Settings.AutoUpdateYtDlp;
+        AskOnCapture = snap.Settings.AskOnCapture;
+        CloseToTray = snap.Settings.CloseToTray;
         Quota = snap.Quota;
         MaxConnections = snap.Settings.MaxConnections;
         SpeedLimitMb = snap.Settings.SpeedLimit > 0 ? Math.Clamp(Math.Round(snap.Settings.SpeedLimit / 1048576, 1), 0.1, UnlimitedSliderValue - 1) : UnlimitedSliderValue;
@@ -154,10 +160,15 @@ public sealed class MainViewModel : Observable
     private void Upsert(DownloadDto dto)
     {
         var existing = _all.FirstOrDefault(d => d.Id == dto.Id);
+        var wasDone = existing?.IsCompleted ?? true; // a row first seen as completed (initial load) is not news
         if (existing is null) _all.Insert(0, DownloadItem.From(dto, CategoryName));
         else existing.Apply(dto, CategoryName);
         Refresh();
+        if (existing is not null && !wasDone && existing.IsCompleted) DownloadCompleted?.Invoke(existing);
     }
+
+    /// <summary>A download has just finished (not raised for downloads that were already complete).</summary>
+    public event Action<DownloadItem>? DownloadCompleted;
 
     private string CategoryName(int? id) => id is { } i && _categoryNames.TryGetValue(i, out var n) ? n : "Other";
 
@@ -226,6 +237,20 @@ public sealed class MainViewModel : Observable
     public Task AddAsync(string url, bool startNow, int? categoryId, string? dir, Dictionary<string, string>? headers) =>
         _core.CallAsync("download.add", new { url, startNow, categoryId, dir, headers });
 
+    /// <summary>Name, size, category and folder the core would use for this link (nothing is added).</summary>
+    public Task<SuggestDto> SuggestAsync(string url, Dictionary<string, string>? headers, string? filename) =>
+        _core.CallAsync<SuggestDto>("download.suggest", new { url, headers, filename });
+
+    /// <summary>Stops asking where to save browser downloads (the "don't ask again" box in the info window).</summary>
+    public async Task SetAskOnCaptureAsync(bool ask)
+    {
+        await _core.CallAsync("settings.set", new { askOnCapture = ask });
+        AskOnCapture = ask;
+    }
+
+    public Task AddFileAsync(string url, bool startNow, int? categoryId, string? dir, string? filename, Dictionary<string, string>? headers) =>
+        _core.CallAsync("download.add", new { url, startNow, categoryId, dir, filename, headers });
+
     public Task PauseAsync(DownloadItem d) => _core.CallAsync("download.pause", new { id = d.Id });
     public Task ResumeAsync(DownloadItem d) => _core.CallAsync("download.start", new { id = d.Id });
     public Task RemoveAsync(DownloadItem d, bool deleteFiles) => _core.CallAsync("download.remove", new { id = d.Id, deleteFiles });
@@ -285,7 +310,7 @@ public sealed class MainViewModel : Observable
     // --- options ---------------------------------------------------------------------
 
     /// <summary>Saves the Options dialog. A speed of 0 (or the slider maximum) means unlimited.</summary>
-    public async Task SaveSettingsAsync(string dir, int connections, double speedMb, double quotaMb, double quotaHours, bool autoUpdateYtDlp)
+    public async Task SaveSettingsAsync(string dir, int connections, double speedMb, double quotaMb, double quotaHours, bool autoUpdateYtDlp, bool askOnCapture, bool closeToTray)
     {
         var unlimited = speedMb <= 0 || speedMb >= UnlimitedSliderValue;
         await _core.CallAsync("settings.set", new
@@ -296,8 +321,12 @@ public sealed class MainViewModel : Observable
             quotaMb,
             quotaHours,
             autoUpdateYtDlp,
+            askOnCapture,
+            closeToTray,
         });
         AutoUpdateYtDlp = autoUpdateYtDlp;
+        AskOnCapture = askOnCapture;
+        CloseToTray = closeToTray;
         QuotaMb = quotaMb;
         QuotaHours = quotaHours;
         DefaultDir = dir;

@@ -65,6 +65,28 @@ public sealed class SettingsDto
     public double QuotaMb { get; set; }
     public double QuotaHours { get; set; } = 1;
     public bool AutoUpdateYtDlp { get; set; } = true;
+    /// <summary>Show the "Download File Info" window for a download grabbed from the browser.</summary>
+    public bool AskOnCapture { get; set; } = true;
+    /// <summary>The window's close button hides the app in the notification area instead of quitting.</summary>
+    public bool CloseToTray { get; set; } = true;
+}
+
+/// <summary>A download the browser extension handed over; the user decides where it goes before it is added.</summary>
+public sealed class CaptureRequestDto
+{
+    public string Url { get; set; } = "";
+    public string? Filename { get; set; }
+    public Dictionary<string, string>? Headers { get; set; }
+}
+
+/// <summary>What the core found out about a link: name, size, and where it would be saved.</summary>
+public sealed class SuggestDto
+{
+    public string Filename { get; set; } = "";
+    public long? Size { get; set; }
+    public bool Resumable { get; set; }
+    public int? CategoryId { get; set; }
+    public string Dir { get; set; } = "";
 }
 
 public sealed class QuotaDto

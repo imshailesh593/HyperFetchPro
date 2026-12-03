@@ -225,4 +225,31 @@ describe('automatic yt-dlp update', () => {
     result = { updated: true, from: '2026.1.1', to: '2026.3.3' };
     expect((await local.autoUpdate(5 * DAY + 60_000)).checked).toBe(true);
   });
+
+  it('suggests a name, size, category and folder for a link without adding it', async () => {
+    const dl = path.join(dir, 'archives');
+    const cat = (await api.handle('category.add', { name: 'Packs', extensions: 'zip', saveDir: dl })) as any;
+    const r = (await api.handle('download.suggest', { url: `${base}/files/big.zip`, headers: { Cookie: 'a=b' } })) as any;
+    expect(r).toMatchObject({ filename: 'big.zip', size: DATA.length, resumable: true, categoryId: cat.id, dir: dl });
+    const plain = (await api.handle('download.suggest', { url: `${base}/notes.txt`, filename: 'renamed.txt' })) as any;
+    expect(plain.filename).toBe('renamed.txt');
+    expect(store.listDownloads()).toEqual([]);
+    await expect(api.handle('download.suggest', { url: 'file:///c:/x' })).rejects.toThrow(/http/);
+  });
+
+  it('asks the UI about a captured download unless that is turned off, and keeps both choices in settings', async () => {
+    const snap = async () => ((await api.handle('state.snapshot', {})) as any).settings;
+    expect(await snap()).toMatchObject({ askOnCapture: true, closeToTray: true });
+
+    const r = await api.handle('capture', { url: `${base}/a.zip`, referrer: 'http://site/', cookie: 'a=b' });
+    expect(r).toEqual({ asked: true });
+    expect(events.find((e) => e.event === 'capture.request')?.data).toMatchObject({ url: `${base}/a.zip`, headers: { Referer: 'http://site/', Cookie: 'a=b' } });
+    expect(store.listDownloads()).toEqual([]);
+
+    await api.handle('settings.set', { askOnCapture: false, closeToTray: false });
+    expect(await snap()).toMatchObject({ askOnCapture: false, closeToTray: false });
+    const row = (await api.handle('capture', { url: `${base}/b.zip` })) as any;
+    expect(row.id).toBeGreaterThan(0);
+    await waitFor(() => store.getDownload(row.id)?.status === 'completed');
+  });
 });

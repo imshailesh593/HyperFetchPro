@@ -25,6 +25,8 @@ public sealed partial class SettingsDialog : ContentDialog
         QuotaMbBox.Value = vm.QuotaMb;
         QuotaHoursBox.Value = vm.QuotaHours;
         AutoUpdateBox.IsChecked = vm.AutoUpdateYtDlp;
+        AskOnCaptureBox.IsChecked = vm.AskOnCapture;
+        CloseToTrayBox.IsChecked = vm.CloseToTray;
         DataText.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DownloadManager")
             + "\nDownload list and settings: downloads.db. Video tools: bin\\. Crash log: %LOCALAPPDATA%\\DownloadManager\\crash.log";
         Loaded += async (_, _) => await RefreshToolsAsync();
@@ -35,6 +37,8 @@ public sealed partial class SettingsDialog : ContentDialog
     public double QuotaMb => double.IsNaN(QuotaMbBox.Value) ? 0 : Math.Max(0, QuotaMbBox.Value);
     public double QuotaHours => double.IsNaN(QuotaHoursBox.Value) ? 1 : Math.Clamp(QuotaHoursBox.Value, 0.1, 720);
     public bool AutoUpdate => AutoUpdateBox.IsChecked == true;
+    public bool AskOnCapture => AskOnCaptureBox.IsChecked == true;
+    public bool CloseToTray => CloseToTrayBox.IsChecked == true;
     public double SpeedMb => double.IsNaN(SpeedBox.Value) ? 0 : Math.Max(0, SpeedBox.Value);
 
     private void Folder_TextChanged(object sender, TextChangedEventArgs e)

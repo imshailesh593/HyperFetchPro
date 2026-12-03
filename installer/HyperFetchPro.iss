@@ -25,6 +25,10 @@ SetupIconFile=..\apps\windows\DownloadManager\Assets\app.ico
 UninstallDisplayName=HyperFetch Pro
 UninstallDisplayIcon={app}\DownloadManager.exe
 CloseApplications=yes
+; Only ask Windows' Restart Manager about the app itself. Its bundled Node engine has no window to close, so Restart
+; Manager reports it as "could not be shut down" and a silent install gives up. The engine quits by itself when the
+; app does, and PrepareToInstall below stops it if it does not.
+CloseApplicationsFilter=DownloadManager.exe
 DisableProgramGroupPage=yes
 
 [Tasks]
@@ -52,7 +56,41 @@ Filename: "{app}\integration\extension"; Description: "Open the browser extensio
   Flags: shellexec postinstall skipifsilent unchecked
 
 [UninstallRun]
+; The app keeps running in the tray when its window is closed, so stop it and its engine before the files are removed.
+Filename: "{app}\DownloadManager.exe"; Parameters: "--quit"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "QuitApp"; Check: AppUnderstandsQuit
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""for ($i = 0; $i -lt 20; $i++) {{ $p = Get-Process DownloadManager,node -ErrorAction SilentlyContinue | Where-Object {{ $_.Path -like '{app}\*' }}; if (-not $p) {{ break }}; Start-Sleep -Milliseconds 500 }}; $p | Stop-Process -Force"""; \
+  Flags: runhidden; RunOnceId: "StopApp"
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\integration\install-native-host.ps1"" -Uninstall"; \
   Flags: runhidden; RunOnceId: "UnregisterBrowserHost"
 
 ; Downloads, the download list and settings live in %APPDATA%\DownloadManager and are kept on uninstall.
+
+[Code]
+// Copies from 0.5.1 on understand --quit (ask the running copy to exit); older ones would start up as a second app.
+function AppUnderstandsQuit(): Boolean;
+var
+  MS, LS: Cardinal;
+begin
+  Result := FileExists(ExpandConstant('{app}\DownloadManager.exe')) and
+    GetVersionNumbers(ExpandConstant('{app}\DownloadManager.exe'), MS, LS) and
+    ((MS > $00000005) or ((MS = $00000005) and ((LS shr 16) >= 1)));
+end;
+
+// Setup has asked the app to close (Restart Manager). Give its engine a few seconds to finish on its own, then stop
+// anything of ours still running from the install folder, so no file is in use when the new ones are copied.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+  Exe, Cmd: String;
+begin
+  // Ask the running copy to quit properly first (it saves its downloads' progress), then wait for it below. An older
+  // copy cannot be asked, so it is just stopped below.
+  Exe := ExpandConstant('{app}\DownloadManager.exe');
+  if AppUnderstandsQuit() then
+    Exec(Exe, '--quit', '', SW_HIDE, ewNoWait, ResultCode);
+  Cmd := '-NoProfile -ExecutionPolicy Bypass -Command "$d = ''' + ExpandConstant('{app}') + '\'';' +
+    ' for ($i = 0; $i -lt 20; $i++) { $p = Get-Process DownloadManager,node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ($d + ''*'') };' +
+    ' if (-not $p) { break }; Start-Sleep -Milliseconds 500 }; $p | Stop-Process -Force"';
+  Exec('powershell.exe', Cmd, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := '';
+end;

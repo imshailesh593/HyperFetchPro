@@ -139,6 +139,8 @@ export class Api {
             quotaMb: Number(s.getSetting('quotaMb') ?? 0),
             quotaHours: Number(s.getSetting('quotaHours') ?? 1),
             autoUpdateYtDlp: s.getSetting('autoUpdateYtDlp') !== '0',
+            askOnCapture: s.getSetting('askOnCapture') !== '0',
+            closeToTray: s.getSetting('closeToTray') !== '0',
           },
           quota: this.manager.quotaStatus(),
         };
@@ -156,6 +158,34 @@ export class Api {
           start: p.startNow === true,
         });
         return row;
+      }
+
+      case 'download.suggest': {
+        const url = str('url');
+        if (!/^(https?|ftp):\/\//i.test(url)) throw new Error('Only http, https and ftp links are supported');
+        return this.manager.suggest({
+          url,
+          headers: (p.headers as Record<string, string> | undefined) ?? undefined,
+          filename: typeof p.filename === 'string' && p.filename ? p.filename : undefined,
+        });
+      }
+
+      // A download grabbed from the browser. By default the UI is asked first (the "Download File Info" window, like
+      // IDM's): it picks the folder and name, then adds the download itself. With the question turned off it starts at once.
+      case 'capture': {
+        const url = str('url');
+        if (!/^(https?|ftp):\/\//i.test(url)) throw new Error('Only http, https and ftp links are supported');
+        const headers: Record<string, string> = {};
+        if (typeof p.referrer === 'string' && p.referrer) headers.Referer = p.referrer;
+        if (typeof p.userAgent === 'string' && p.userAgent) headers['User-Agent'] = p.userAgent;
+        if (typeof p.cookie === 'string' && p.cookie) headers.Cookie = p.cookie;
+        const filename = typeof p.filename === 'string' && p.filename ? p.filename : undefined;
+        const found = Object.keys(headers).length ? headers : undefined;
+        if (s.getSetting('askOnCapture') !== '0') {
+          this.emit('capture.request', { url, filename, headers: found });
+          return { asked: true };
+        }
+        return this.handle('download.add', { url, filename, headers: found, startNow: true });
       }
 
       case 'download.start': {
@@ -252,6 +282,8 @@ export class Api {
           this.emit('quota.changed', this.manager.quotaStatus());
         }
         if (p.autoUpdateYtDlp !== undefined) s.setSetting('autoUpdateYtDlp', p.autoUpdateYtDlp === false ? '0' : '1');
+        if (p.askOnCapture !== undefined) s.setSetting('askOnCapture', p.askOnCapture === false ? '0' : '1');
+        if (p.closeToTray !== undefined) s.setSetting('closeToTray', p.closeToTray === false ? '0' : '1');
         if (typeof p.defaultDir === 'string') {
           if (!path.isAbsolute(p.defaultDir)) throw new Error('The download folder must be a full path');
           s.setSetting('defaultDir', p.defaultDir);

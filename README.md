@@ -32,7 +32,8 @@ Details and known gaps: [docs/ROADMAP.md](docs/ROADMAP.md).
 - **Resume anywhere.** Progress is saved every two seconds. Pause, quit, crash or lose power and it continues from where it stopped, after checking the server's ETag / Last-Modified.
 - **Queues and scheduling.** A main download queue, a main sync queue and your own queues, each with parallel-download limits and start/stop times by day. Failed items go to the back and are retried.
 - **Categories.** Files are sorted into folders by type (Compressed, Documents, Music, Programs, Video, or your own).
-- **Browser capture.** An extension takes over downloads by file type, forwards cookies and referrer, and falls back to the browser if the app is not running.
+- **Browser capture.** An extension takes over downloads by file type, forwards cookies and referrer, and falls back to the browser if the app is not running. A small *Download File Info* window lets you pick the name, category and folder for each one.
+- **Tray.** Closing the window keeps the app running in the notification area (click to reopen, right-click for Exit); it can start with Windows, hidden.
 - **Video and audio from the web:** paste a link, press *Find video*, pick a quality; separate video/audio streams are merged to mp4; same queue and pause/resume behaviour as any download.
 - **Speed limit** shared across all running downloads.
 - **Native Windows 11 look** following the supplied design: acrylic window, live speed graph, 32-cell progress strip, connection-details drawer.

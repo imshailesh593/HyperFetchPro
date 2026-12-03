@@ -25,6 +25,16 @@
                    FontSize="11" Foreground="{StaticResource DimTextBrush}" TextWrapping="Wrap" />
       </StackPanel>
 
+      <StackPanel Spacing="6">
+        <TextBlock Text="BROWSER AND WINDOW" Style="{StaticResource SectionLabel}" />
+        <CheckBox x:Name="AskOnCaptureBox" Content="Ask where to save each download taken over from the browser"
+                  AutomationProperties.Name="Ask where to save browser downloads" />
+        <CheckBox x:Name="CloseToTrayBox" Content="Closing the window keeps the app running in the notification area"
+                  AutomationProperties.Name="Keep running in the notification area when closed" />
+        <TextBlock Text="Use the tray icon's Exit to quit. The browser can only hand downloads over while the app is running."
+                   FontSize="11" Foreground="{StaticResource DimTextBrush}" TextWrapping="Wrap" />
+      </StackPanel>
+
       <Grid ColumnSpacing="12">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />

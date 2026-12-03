@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using DownloadManager.Services;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 
 namespace DownloadManager;
@@ -26,38 +24,36 @@ public partial class App : Application
     {
         try
         {
+            // "--quit": used by the installer and uninstaller to close the copy that is running (hidden in the tray), cleanly.
+            if (Environment.GetCommandLineArgs().Contains("--quit"))
+            {
+                TrayIcon.AskRunningInstanceToQuit();
+                Exit();
+                return;
+            }
+
             // A custom data folder (DM_DATA_DIR: tests, portable copies) is its own app and may run beside the real one.
             if (Environment.GetEnvironmentVariable("DM_DATA_DIR") is null)
             {
                 _singleInstance = new Mutex(true, @"Local\HyperFetchPro.Main", out var first);
                 if (!first)
                 {
-                    ShowRunningInstance();
+                    TrayIcon.AskRunningInstanceToShow(); // it may be hidden in the tray
                     Exit();
                     return;
                 }
             }
 
             _window = new MainWindow();
-            _window.Activate();
-            // Started by Windows at sign-in (--minimized): stay in the taskbar so the browser hand-off works without a window in the way.
-            if (Environment.GetCommandLineArgs().Contains("--minimized"))
-                (_window.AppWindow.Presenter as OverlappedPresenter)?.Minimize();
+            // Started by Windows at sign-in (--minimized): never show the window, only the tray icon, so the browser hand-off
+            // works without anything getting in the way. Clicking the icon opens it.
+            if (!Environment.GetCommandLineArgs().Contains("--minimized")) _window.Activate();
         }
         catch (Exception ex)
         {
             LogCrash(ex);
             throw;
         }
-    }
-
-    /// <summary>Brings the window of the copy that is already running to the front (a launch from the Start menu while it is minimized).</summary>
-    private static void ShowRunningInstance()
-    {
-        var other = Process.GetProcessesByName("DownloadManager").FirstOrDefault(p => p.Id != Environment.ProcessId && p.MainWindowHandle != IntPtr.Zero);
-        if (other is null) return;
-        if (NativeMethods.IsIconic(other.MainWindowHandle)) NativeMethods.ShowWindow(other.MainWindowHandle, 9); // SW_RESTORE
-        NativeMethods.SetForegroundWindow(other.MainWindowHandle);
     }
 
     /// <summary>Writes unhandled exceptions to %LOCALAPPDATA%\DownloadManager\crash.log.</summary>

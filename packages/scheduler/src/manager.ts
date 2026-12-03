@@ -249,6 +249,28 @@ export class DownloadManager extends EventEmitter {
     return row;
   }
 
+  /**
+   * What `add` would do for this link, without adding it: the file name (from the server when it names one), the size,
+   * whether it can be resumed, and the category and folder the file would go to. The "Download File Info" window shows it.
+   */
+  async suggest(input: { url: string; headers?: Record<string, string>; filename?: string }): Promise<{
+    filename: string;
+    size: number | null;
+    resumable: boolean;
+    categoryId: number | null;
+    dir: string;
+  }> {
+    // A server that never answers must not leave the window waiting: give up on the lookup and use the link's own name.
+    const info = await Promise.race([
+      this.probeFn(input.url, input.headers).catch(() => null),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000).unref()),
+    ]);
+    const filename = sanitizeFilename(input.filename ?? info?.filename ?? nameFromUrl(input.url) ?? 'download');
+    const category = this.store.categoryForFilename(filename);
+    const dir = category?.saveDir ?? (category ? path.join(this.defaultDir, category.name) : this.defaultDir);
+    return { filename, size: info?.size ?? null, resumable: info?.acceptRanges ?? false, categoryId: category?.id ?? null, dir };
+  }
+
   async addMedia(input: AddMediaInput): Promise<DownloadRow> {
     const base = sanitizeFilename(`${input.title}.${input.ext}`);
     const category = this.store.categoryForFilename(base);
