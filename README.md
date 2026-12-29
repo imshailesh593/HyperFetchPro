@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/banner-night.svg">
+  <img src=".github/banner-day.svg" width="100%" alt="HyperFetch Pro. Resumable downloads, native on Windows.">
+</picture>
+
 # HyperFetch Pro
 
 A fast, resumable download manager for Windows (macOS planned) with a **native UI**, a shared TypeScript download core, browser integration, and video/audio downloading from YouTube, Instagram and 1000+ other sites through yt-dlp.
